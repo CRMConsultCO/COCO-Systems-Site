@@ -79,7 +79,7 @@ const CONFIG = {
     },
     {
         "label": "Want a page like this? $50",
-        "url": "https://crmconsultco.com/follow",
+        "url": "https://crmcoco.com/follow",
         "note": "Demo built by COCO Systems · you own it, no monthly fee"
     }
 ],
@@ -104,7 +104,7 @@ const CONFIG = {
   const socials=c.socials.map(s=>`<a href="${esc(safe(s.url))}" target="_blank" rel="noopener">${esc(s.label)}</a>`).join('');
   document.getElementById('app').innerHTML=`${avatar}<h1>${esc(c.name)}</h1><p class="tag">${esc(c.tagline)}</p>
     <nav class="links" aria-label="Links">${links}</nav><div class="socials">${socials}</div>
-    ${c.footer?`<footer>Owned by ${esc(c.name)} · built by <a href="https://crmconsultco.com" target="_blank" rel="noopener">COCO Systems</a></footer>`:''}`;
+    ${c.footer?`<footer>Owned by ${esc(c.name)} · built by <a href="https://crmcoco.com" target="_blank" rel="noopener">COCO Systems</a></footer>`:''}`;
 })(CONFIG);
 </script>
 </body>
