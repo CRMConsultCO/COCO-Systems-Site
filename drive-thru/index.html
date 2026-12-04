@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>IT Drive-Thru — COCO Systems</title>
+<meta name="description" content="Pull up to the IT Drive-Thru and order your managed IT services like a combo meal." />
+<meta name="robots" content="noindex" />
+<link rel="icon" href="/favicon.svg" />
+<style>
+  :root{
+    --neon-cyan:#2ee6ff;
+    --neon-magenta:#ff2ee6;
+    --neon-amber:#ffb62e;
+    --ink:#07060d;
+    --panel:#0f0c1e;
+  }
+  *{ box-sizing:border-box; }
+  html,body{
+    margin:0; padding:0; width:100%; height:100%;
+    background:var(--ink); color:#eae6ff;
+    font-family: 'Courier New', ui-monospace, monospace;
+    overflow:hidden;
+    overscroll-behavior:none;
+  }
+  #app{ position:fixed; inset:0; }
+  canvas{ display:block; width:100%; height:100%; touch-action:none; }
+
+  /* ---------- Loading screen ---------- */
+  #loading{
+    position:fixed; inset:0; z-index:50;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:var(--ink);
+    transition:opacity 0.6s ease;
+  }
+  #loading.hidden{ opacity:0; pointer-events:none; }
+  #loading .sign{
+    font-size:clamp(18px,4vw,28px); letter-spacing:2px; text-transform:uppercase;
+    color:var(--neon-cyan); text-shadow:0 0 12px var(--neon-cyan);
+    margin-bottom:18px;
+  }
+  #loading .bar{
+    width:min(70vw,320px); height:8px; border:1px solid var(--neon-magenta);
+    box-shadow:0 0 10px var(--neon-magenta);
+  }
+  #loading .bar-fill{
+    height:100%; width:0%; background:var(--neon-magenta);
+    transition:width 0.2s linear;
+  }
+  #loading .hint{ margin-top:14px; font-size:12px; opacity:0.6; letter-spacing:1px; }
+
+  /* ---------- Fallback / a11y UI ---------- */
+  #skip-link{
+    position:fixed; top:12px; left:12px; z-index:60;
+    background:var(--panel); border:1px solid var(--neon-cyan);
+    color:var(--neon-cyan); text-decoration:none;
+    padding:8px 14px; font-size:13px; letter-spacing:0.5px;
+    border-radius:4px;
+  }
+  #skip-link:hover, #skip-link:focus-visible{ background:var(--neon-cyan); color:var(--ink); }
+
+  #hud{
+    position:fixed; bottom:12px; left:50%; transform:translateX(-50%);
+    z-index:40; display:flex; gap:10px; align-items:center;
+    background:rgba(15,12,30,0.7); border:1px solid rgba(46,230,255,0.4);
+    padding:8px 14px; border-radius:6px; font-size:12px; letter-spacing:0.5px;
+    backdrop-filter:blur(4px);
+  }
+  #hud span{ opacity:0.8; }
+
+  /* no-JS / no-WebGL fallback */
+  noscript, .no-webgl{
+    position:fixed; inset:0; z-index:70; background:var(--ink);
+    display:flex; align-items:center; justify-content:center; text-align:center;
+    padding:32px;
+  }
+  .no-webgl{ display:none; flex-direction:column; gap:16px; }
+  .no-webgl a{ color:var(--neon-cyan); }
+</style>
+</head>
+<body>
+
+  <a id="skip-link" href="/get-started.html">Skip to plain menu →</a>
+
+  <div id="loading">
+    <div class="sign">IT Drive-Thru</div>
+    <div class="bar"><div class="bar-fill" id="bar-fill"></div></div>
+    <div class="hint">pulling up to the window…</div>
+  </div>
+
+  <div id="hud" hidden>
+    <span>Stage 1 placeholder scene</span>
+  </div>
+
+  <div id="app"></div>
+
+  <noscript>
+    <div class="no-webgl">
+      <p>This experience needs JavaScript.</p>
+      <p><a href="/get-started.html">See our services as a plain page →</a></p>
+    </div>
+  </noscript>
+  <div class="no-webgl" id="no-webgl">
+    <p>Your browser or device can't run the 3D drive-thru.</p>
+    <p><a href="/get-started.html">See our services as a plain page →</a></p>
+  </div>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.169.0/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.169.0/examples/jsm/"
+    }
+  }
+  </script>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
