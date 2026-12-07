@@ -104,6 +104,7 @@ const STAGE2_PREVIEW_LOOK = new THREE.Vector3(-2.6, 1.0, -7.5);
 setFovForAspect();
 camera.position.copy(STOPS.pos1);
 camera.lookAt(STAGE2_PREVIEW_LOOK);
+window.__dtDebug = { camera, THREE, STAGE2_PREVIEW_LOOK, STOPS, menuBoardPos: [-1.9, 1.2, -4] };
 
 // ---------- Lighting ----------
 scene.add(new THREE.AmbientLight(0x22163a, 0.55));
