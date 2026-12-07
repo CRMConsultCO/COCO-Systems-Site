@@ -12,6 +12,7 @@
 // kept here as named constants so that logic has something fixed to target.
 
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -36,6 +37,53 @@ if (!hasWebGL()) {
 const loadingEl = document.getElementById('loading');
 const barFill = document.getElementById('bar-fill');
 const hud = document.getElementById('hud');
+
+// ---------- Asset loading ----------
+// Real low-poly GLTF pieces (Kenney "Retro Urban Kit", CC0) start replacing
+// hand-coded primitive geometry here, piece by piece. The LoadingManager
+// drives the existing progress bar instead of the old fixed-delay fade.
+const MODEL_BASE = './assets/models/retro-urban/';
+const loadManager = new THREE.LoadingManager();
+loadManager.onProgress = (_url, loaded, total) => {
+  barFill.style.width = `${Math.round((loaded / total) * 100)}%`;
+};
+loadManager.onLoad = () => {
+  setTimeout(() => {
+    loadingEl.classList.add('hidden');
+    hud.hidden = false;
+  }, 250);
+};
+const gltfLoader = new GLTFLoader(loadManager);
+const modelCache = new Map();
+
+// Loads a .glb once and hands back a fresh clone of its scene graph each call
+// (materials are shared, geometry is shared — only the Object3D wrapper is
+// cloned — so placing the same piece many times stays cheap).
+function placeModel(file, { position, rotationY = 0, scale = 1 } = {}) {
+  const key = file;
+  const apply = (gltf) => {
+    const obj = gltf.scene.clone(true);
+    if (position) obj.position.set(position[0], position[1], position[2]);
+    obj.rotation.y = rotationY;
+    if (typeof scale === 'number') obj.scale.setScalar(scale);
+    else obj.scale.set(scale[0], scale[1], scale[2]);
+    scene.add(obj);
+    return obj;
+  };
+  if (modelCache.has(key)) {
+    return apply(modelCache.get(key));
+  }
+  gltfLoader.load(
+    MODEL_BASE + file,
+    (gltf) => {
+      modelCache.set(key, gltf);
+      apply(gltf);
+    },
+    undefined,
+    (err) => console.error('[drive-thru] failed to load', file, err)
+  );
+  return null;
+}
 
 // ---------- Scene ----------
 const app = document.getElementById('app');
@@ -135,9 +183,17 @@ scene.add(ground);
 // Lane strip: a lighter strip the car drives along, slightly raised to avoid
 // z-fighting with the ground plane. Centered under the car's path (x = 1.3),
 // wide enough to still read as one continuous lane next to the building.
+// Textured with the Retro Urban Kit's real asphalt tile (CC0) instead of a
+// flat color swatch.
+const asphaltTex = new THREE.TextureLoader(loadManager).load(
+  MODEL_BASE + 'Textures/asphalt.png'
+);
+asphaltTex.wrapS = asphaltTex.wrapT = THREE.RepeatWrapping;
+asphaltTex.repeat.set(2, 10);
+asphaltTex.colorSpace = THREE.SRGBColorSpace;
 const lane = new THREE.Mesh(
   new THREE.PlaneGeometry(4.2, 20),
-  new THREE.MeshStandardMaterial({ color: 0x15121f, roughness: 0.9 })
+  new THREE.MeshStandardMaterial({ map: asphaltTex, color: 0x4a4a52, roughness: 0.9 })
 );
 lane.rotation.x = -Math.PI / 2;
 lane.position.set(0.4, -0.89, -6);
@@ -226,6 +282,33 @@ const windowLedge = new THREE.Mesh(
 windowLedge.position.set(-1.85, 0.55, -10);
 scene.add(windowLedge);
 
+// ---------- Real low-poly dressing (pass 1) ----------
+// Kenney "Retro Urban Kit" (CC0) pieces mounted at the two stops, replacing
+// the bare glowing boxes with an actual awning + light fixture. Building
+// shell/roofline tiling and the car model are later passes — this pass
+// targets exactly what the camera is looking at in Stage 2's static shot.
+placeModel('detail-awning-wide.glb', {
+  position: [-1.7, 2.05, -4],
+  rotationY: Math.PI / 2,
+  scale: 0.85,
+});
+placeModel('detail-light-single.glb', {
+  position: [-1.92, 2.3, -4.6],
+  rotationY: Math.PI / 2,
+  scale: 0.3,
+});
+
+placeModel('detail-awning-wide.glb', {
+  position: [-1.7, 1.95, -10],
+  rotationY: Math.PI / 2,
+  scale: 0.85,
+});
+placeModel('detail-light-single.glb', {
+  position: [-1.92, 2.2, -10.6],
+  rotationY: Math.PI / 2,
+  scale: 0.3,
+});
+
 // ---------- Driver's-seat interior frame ----------
 // Parented to the camera (camera-local space) so it stays put on screen
 // however the camera moves or turns in later stages — no need to
@@ -284,14 +367,5 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
-// ---------- No real assets to load yet (all procedural geometry), so fade
-// the loading screen on a short fixed delay. Stage 3+ can route real
-// texture/model loads through a THREE.LoadingManager and drive barFill
-// from its onProgress instead. ----------
-setTimeout(() => {
-  barFill.style.width = '100%';
-  setTimeout(() => {
-    loadingEl.classList.add('hidden');
-    hud.hidden = false;
-  }, 250);
-}, 600);
+// Loading-screen fade is now driven by loadManager.onLoad above, once the
+// real GLTF/texture assets finish loading.
