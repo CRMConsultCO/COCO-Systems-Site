@@ -44,12 +44,35 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x07060d);
 scene.fog = new THREE.FogExp2(0x120b24, 0.035);
 
+// Base vertical FOV for a normal landscape/desktop view. On a narrow
+// portrait phone this gets widened (see setFovForAspect) — otherwise the
+// horizontal field of view becomes much narrower than the vertical one,
+// and anything close on the car's left (the whole building wall) fills
+// the entire screen with no sense of depth or surroundings.
+const BASE_VFOV = 62;
+const MIN_HFOV_DEG = 52; // never let the *horizontal* FOV get narrower than this
+
 const camera = new THREE.PerspectiveCamera(
-  62,
+  BASE_VFOV,
   window.innerWidth / window.innerHeight,
   0.1,
   100
 );
+
+function setFovForAspect() {
+  const aspect = window.innerWidth / window.innerHeight;
+  camera.aspect = aspect;
+  if (aspect < 1) {
+    // Portrait: solve for the vertical FOV that keeps the horizontal FOV
+    // at MIN_HFOV_DEG, so close-up wall geometry doesn't swallow the frame.
+    const halfHRad = THREE.MathUtils.degToRad(MIN_HFOV_DEG / 2);
+    const halfVRad = Math.atan(Math.tan(halfHRad) / aspect);
+    camera.fov = Math.min(THREE.MathUtils.radToDeg(halfVRad) * 2, 100);
+  } else {
+    camera.fov = BASE_VFOV;
+  }
+  camera.updateProjectionMatrix();
+}
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -58,13 +81,18 @@ app.appendChild(renderer.domElement);
 
 // ---------- Named stops along the lane (world space) ----------
 // Stage 3/4 animate the camera between these; Stage 2 just parks at STOP 1.
+// The car's path sits a bit further off the building wall than the menu
+// board/window themselves (x = 1.3 vs. the wall-mounted gear at x = -1.9)
+// so there's visible depth — the board reads as something mounted on a
+// building you're pulling up to, not a wall right against the windshield.
 const STOPS = {
-  pos1: new THREE.Vector3(0, 1.15, -4),   // at the menu board
+  pos1: new THREE.Vector3(1.3, 1.15, -4),   // at the menu board
   look1: new THREE.Vector3(-1.9, 1.25, -4),
-  pos2: new THREE.Vector3(0, 1.15, -10),  // at the order window
+  pos2: new THREE.Vector3(1.3, 1.15, -10),  // at the order window
   look2: new THREE.Vector3(-1.9, 1.15, -10),
 };
 
+setFovForAspect();
 camera.position.copy(STOPS.pos1);
 camera.lookAt(STOPS.look1);
 
@@ -97,13 +125,14 @@ ground.position.y = -0.9;
 scene.add(ground);
 
 // Lane strip: a lighter strip the car drives along, slightly raised to avoid
-// z-fighting with the ground plane.
+// z-fighting with the ground plane. Centered under the car's path (x = 1.3),
+// wide enough to still read as one continuous lane next to the building.
 const lane = new THREE.Mesh(
-  new THREE.PlaneGeometry(3.2, 20),
+  new THREE.PlaneGeometry(4.2, 20),
   new THREE.MeshStandardMaterial({ color: 0x15121f, roughness: 0.9 })
 );
 lane.rotation.x = -Math.PI / 2;
-lane.position.set(0, -0.89, -6);
+lane.position.set(0.4, -0.89, -6);
 scene.add(lane);
 
 // ---------- Building ----------
@@ -144,7 +173,7 @@ scene.add(building);
 
 // ---------- Menu board + speaker (Stop 1) ----------
 const menuBoard = new THREE.Mesh(
-  new THREE.BoxGeometry(0.15, 1.6, 2.4),
+  new THREE.BoxGeometry(0.15, 1.35, 2.0),
   new THREE.MeshStandardMaterial({
     color: 0x1a1430,
     emissive: 0xffb62e,
@@ -172,7 +201,7 @@ for (let gx = -1; gx <= 1; gx++) {
 
 // ---------- Order window (Stop 2) ----------
 const orderWindow = new THREE.Mesh(
-  new THREE.BoxGeometry(0.12, 1.0, 1.6),
+  new THREE.BoxGeometry(0.12, 0.9, 1.3),
   new THREE.MeshStandardMaterial({
     color: 0x0c1824,
     emissive: 0x2ee6ff,
@@ -243,8 +272,7 @@ animate();
 
 // ---------- Resize ----------
 window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
-  camera.updateProjectionMatrix();
+  setFovForAspect();
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
