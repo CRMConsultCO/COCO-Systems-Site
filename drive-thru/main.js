@@ -333,16 +333,19 @@ const glassMat = new THREE.MeshStandardMaterial({
   emissiveIntensity: 0.15,
 });
 
-// Dashboard bar along the bottom of the view.
+// Dashboard bar along the bottom of the view. Raised from the original
+// -0.75 — at this depth (z=-1.1) that sat below the camera's vertical FOV
+// and never actually rendered; -0.5 keeps it just inside frame at both the
+// landscape and portrait FOV this scene uses.
 const dash = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.5, 0.5), interiorMat);
-dash.position.set(0, -0.75, -1.1);
+dash.position.set(0, -0.5, -1.1);
 interior.add(dash);
 
 // Steering wheel, lower-right, as if the driver is looking left out the
 // window. Rim + hub + three spokes, so it actually reads as a wheel instead
 // of a bare ring.
 const wheel = new THREE.Group();
-wheel.position.set(0.55, -0.55, -0.95);
+wheel.position.set(0.55, -0.35, -0.95);
 wheel.rotation.x = Math.PI / 2.3;
 const wheelRim = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.04, 10, 20), interiorMat);
 wheel.add(wheelRim);
@@ -360,12 +363,12 @@ interior.add(wheel);
 // Window-frame A-pillars at the left/right edges of the view, angled inward
 // at the top like a real windshield frame rather than straight verticals.
 const pillarMat = new THREE.MeshStandardMaterial({ color: 0x0a0812, roughness: 0.9 });
-const pillarL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.7, 0.14), pillarMat);
-pillarL.position.set(-1.38, 0.1, -1.2);
+const pillarL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.3, 0.14), pillarMat);
+pillarL.position.set(-1.38, 0.25, -1.2);
 pillarL.rotation.z = 0.08;
 interior.add(pillarL);
-const pillarR = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.7, 0.14), pillarMat);
-pillarR.position.set(1.38, 0.1, -1.2);
+const pillarR = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.3, 0.14), pillarMat);
+pillarR.position.set(1.38, 0.25, -1.2);
 pillarR.rotation.z = -0.08;
 interior.add(pillarR);
 
@@ -399,9 +402,11 @@ interior.add(sideMirror);
 
 // Radio, set into the dash right of the wheel — a small unlit-emissive
 // "display" plus a row of button/knob dots, in the amber tone that already
-// reads as "active system" elsewhere in this scene.
+// reads as "active system" elsewhere in this scene. The display itself is
+// a click target: tapping it opens the full-screen Now Playing overlay
+// (see "Radio overlay" below), same idea as tapping a car stereo.
 const radioBody = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.22, 0.1), trimMat);
-radioBody.position.set(0.95, -0.62, -1.08);
+radioBody.position.set(0.95, -0.42, -1.08);
 interior.add(radioBody);
 const radioScreen = new THREE.Mesh(
   new THREE.PlaneGeometry(0.22, 0.08),
@@ -411,13 +416,14 @@ const radioScreen = new THREE.Mesh(
     emissiveIntensity: 0.5,
   })
 );
-radioScreen.position.set(0.95, -0.56, -1.029);
+radioScreen.position.set(0.95, -0.36, -1.029);
+radioScreen.name = 'radioScreen';
 interior.add(radioScreen);
 const knobMat = new THREE.MeshStandardMaterial({ color: 0x2a2838 });
 for (let k = -1; k <= 1; k += 2) {
   const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.03, 10), knobMat);
   knob.rotation.x = Math.PI / 2;
-  knob.position.set(0.95 + k * 0.14, -0.68, -1.03);
+  knob.position.set(0.95 + k * 0.14, -0.48, -1.03);
   interior.add(knob);
 }
 
@@ -438,6 +444,8 @@ function easeInOutCubic(x) {
 
 function driveTo(toPos, toLook, duration, onDone) {
   idleSwayEnabled = false;
+  mouseLookActive = false;
+  recenterLook();
   drive = {
     fromPos: camera.position.clone(),
     toPos: toPos.clone(),
@@ -455,6 +463,7 @@ function driveIntoLot() {
     hudLabel.textContent = 'Stop 1 — menu board';
     basePos.copy(STOPS.pos1);
     idleSwayEnabled = true;
+    mouseLookActive = true;
     hudAdvance.hidden = false;
     hudAdvance.textContent = 'Pull forward →';
     hudAdvance.disabled = false;
@@ -468,6 +477,7 @@ hudAdvance.addEventListener('click', () => {
     hudLabel.textContent = 'Stop 2 — order window';
     basePos.copy(STOPS.pos2);
     idleSwayEnabled = true;
+    mouseLookActive = true;
     hudAdvance.hidden = true; // nothing past here yet — Stage 4 picks up from here
   });
 });
@@ -478,11 +488,42 @@ hudAdvance.addEventListener('click', () => {
 // the camera is actually looking rather than snapping.
 const lastLookTarget = STOPS.look1.clone();
 
+// ---------- Mouse-look (parked only) ----------
+// While driving, the camera keeps looking toward the stop it's arriving at
+// (that lerp above) — it's cinematic, not player-directed. Once parked, the
+// cursor steers where the driver is looking (toward the board, the mirror,
+// whatever), and it's forward/down-the-lane by default: move the cursor off
+// the canvas, or just stop moving it, and the view eases back to straight
+// ahead on its own rather than staying wherever it was left.
+const MAX_YAW = THREE.MathUtils.degToRad(40);
+const MAX_PITCH = THREE.MathUtils.degToRad(16);
+let targetYaw = 0;
+let targetPitch = 0;
+let yaw = 0;
+let pitch = 0;
+let mouseLookActive = false; // true once parked at a stop; false mid-drive and while the radio overlay is open
+
+function onPointerMove(e) {
+  if (!mouseLookActive) return;
+  const nx = (e.clientX / window.innerWidth) * 2 - 1;
+  const ny = (e.clientY / window.innerHeight) * 2 - 1;
+  targetYaw = -nx * MAX_YAW;
+  targetPitch = -ny * MAX_PITCH;
+}
+function recenterLook() {
+  targetYaw = 0;
+  targetPitch = 0;
+}
+window.addEventListener('pointermove', onPointerMove);
+window.addEventListener('pointerleave', recenterLook);
+window.addEventListener('blur', recenterLook);
+
 const clock = new THREE.Clock();
 
 function animate() {
   requestAnimationFrame(animate);
-  const t = clock.getElapsedTime();
+  const delta = clock.getDelta();
+  const t = clock.elapsedTime;
 
   if (drive) {
     const u = Math.min((t - drive.startT) / drive.duration, 1);
@@ -496,10 +537,19 @@ function animate() {
       drive = null;
       done?.();
     }
-  } else if (idleSwayEnabled && !prefersReducedMotion) {
-    camera.position.x = basePos.x + Math.sin(t * 0.4) * 0.025;
-    camera.position.y = basePos.y + Math.sin(t * 0.6) * 0.018;
-    camera.lookAt(lastLookTarget);
+  } else if (idleSwayEnabled) {
+    if (!prefersReducedMotion) {
+      camera.position.x = basePos.x + Math.sin(t * 0.4) * 0.025;
+      camera.position.y = basePos.y + Math.sin(t * 0.6) * 0.018;
+    }
+    // Smoothly chase the cursor-driven target, resting at straight-ahead
+    // (yaw/pitch 0) whenever the cursor isn't actively pushing it elsewhere.
+    const damp = prefersReducedMotion ? 1 : 1 - Math.pow(0.001, delta || 0.016);
+    yaw += (targetYaw - yaw) * damp;
+    pitch += (targetPitch - pitch) * damp;
+    const dir = new THREE.Vector3(Math.sin(yaw), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
+    camera.lookAt(camera.position.clone().add(dir));
+    lastLookTarget.copy(camera.position).add(dir);
   }
 
   renderer.render(scene, camera);
