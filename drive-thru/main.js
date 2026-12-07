@@ -92,9 +92,18 @@ const STOPS = {
   look2: new THREE.Vector3(-1.9, 1.15, -10),
 };
 
+// Stage 2 has no camera animation yet (that's Stage 3's intro pull-up), so
+// looking squarely at STOPS.look1 — dead-on at a single flat, close panel —
+// gives zero depth cues: no corner, no edge, no perspective, just a lit
+// rectangle filling the frame. Until the real approach move exists, aim a
+// bit further down the lane instead, so this static shot is a 3/4 view that
+// actually reads as a building you're pulling up alongside, not a color
+// swatch. Swap this back to STOPS.look1 once Stage 3 drives the camera.
+const STAGE2_PREVIEW_LOOK = new THREE.Vector3(-2.6, 1.0, -7.5);
+
 setFovForAspect();
 camera.position.copy(STOPS.pos1);
-camera.lookAt(STOPS.look1);
+camera.lookAt(STAGE2_PREVIEW_LOOK);
 
 // ---------- Lighting ----------
 scene.add(new THREE.AmbientLight(0x22163a, 0.55));
