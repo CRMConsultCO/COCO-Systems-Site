@@ -95,6 +95,7 @@ const STOPS = {
 setFovForAspect();
 camera.position.copy(STOPS.pos1);
 camera.lookAt(STOPS.look1);
+window.__dtDebug = { camera, renderer, STOPS };
 
 // ---------- Lighting ----------
 scene.add(new THREE.AmbientLight(0x22163a, 0.55));
