@@ -67,6 +67,12 @@
     backdrop-filter:blur(4px);
   }
   #hud span{ opacity:0.8; }
+  #hud button{
+    font:inherit; letter-spacing:0.5px; cursor:pointer;
+    background:var(--neon-cyan); color:var(--ink); border:none;
+    padding:6px 12px; border-radius:4px;
+  }
+  #hud button:disabled{ opacity:0.35; cursor:default; }
 
   /* no-JS / no-WebGL fallback */
   noscript, .no-webgl{
@@ -89,7 +95,8 @@
   </div>
 
   <div id="hud" hidden>
-    <span>Stage 2 — environment</span>
+    <span id="hud-label">pulling up…</span>
+    <button id="hud-advance" hidden>Pull forward →</button>
   </div>
 
   <div id="app"></div>

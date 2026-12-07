@@ -1,15 +1,17 @@
-// IT Drive-Thru — Stage 2: real low-poly environment (building, lane, menu
-// board + speaker, order window) and a proper driver's-seat interior frame.
-// Still vanilla Three.js via CDN ES modules (import map in index.html) — no
-// build step, matching the rest of this site.
+// IT Drive-Thru — Stage 3: the camera actually drives now. Real low-poly
+// environment (building, lane, menu board + speaker, order window), a
+// driver's-seat interior frame, and the intro pull-up + "pull forward to
+// the window" move along the lane. Still vanilla Three.js via CDN ES
+// modules (import map in index.html) — no build step, matching the rest
+// of this site.
 //
 // World layout (matches the Excalidraw layout Coco sketched): the building
 // runs along the car's left (-X) side the whole approach. The car's path is
-// a straight line along -Z. Stop 1 (menu board + speaker) sits on the
-// building wall partway down; Stop 2 (order window) sits further along the
-// same wall. Stage 3/4 will animate the camera between STOPS.pos1 and
-// STOPS.pos2 for the intro pull-up and the "pull forward to pay" move —
-// kept here as named constants so that logic has something fixed to target.
+// a straight line along -Z, and that path is the whole point of the sketch —
+// the car drives it, it isn't a parked diorama. On load the camera drives in
+// from down the lane and parks at STOPS.pos1 (the menu board); a HUD button
+// then drives it on to STOPS.pos2 (the order window). Stage 4 hangs the real
+// menu/ticket flow off the "arrived at Stop 1" moment instead of the button.
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -37,6 +39,8 @@ if (!hasWebGL()) {
 const loadingEl = document.getElementById('loading');
 const barFill = document.getElementById('bar-fill');
 const hud = document.getElementById('hud');
+const hudLabel = document.getElementById('hud-label');
+const hudAdvance = document.getElementById('hud-advance');
 
 // ---------- Asset loading ----------
 // Real low-poly GLTF pieces (Kenney "Retro Urban Kit", CC0) start replacing
@@ -51,6 +55,7 @@ loadManager.onLoad = () => {
   setTimeout(() => {
     loadingEl.classList.add('hidden');
     hud.hidden = false;
+    driveIntoLot(); // the intro pull-up — see "Camera drive" below
   }, 250);
 };
 const gltfLoader = new GLTFLoader(loadManager);
@@ -140,18 +145,18 @@ const STOPS = {
   look2: new THREE.Vector3(-1.9, 1.15, -10),
 };
 
-// Stage 2 has no camera animation yet (that's Stage 3's intro pull-up), so
-// looking squarely at STOPS.look1 — dead-on at a single flat, close panel —
-// gives zero depth cues: no corner, no edge, no perspective, just a lit
-// rectangle filling the frame. Until the real approach move exists, aim a
-// bit further down the lane instead, so this static shot is a 3/4 view that
-// actually reads as a building you're pulling up alongside, not a color
-// swatch. Swap this back to STOPS.look1 once Stage 3 drives the camera.
-const STAGE2_PREVIEW_LOOK = new THREE.Vector3(-2.6, 1.0, -7.5);
+// Approach point: further down the lane from Stop 1, same x/y, so the intro
+// move is a straight drive-up along -Z — matching the sketched path — not a
+// teleport. Looking at look1 the whole way there (rather than straight down
+// -Z) means the board grows and turns into view as you arrive, which is
+// also what gives this static-looking geometry real depth cues once it's
+// moving: the earlier "flat color swatch" problem was a dead-on, *stopped*
+// camera, and actual motion toward an off-axis target fixes that on its own.
+const APPROACH = new THREE.Vector3(STOPS.pos1.x, STOPS.pos1.y, STOPS.pos1.z + 9);
 
 setFovForAspect();
-camera.position.copy(STOPS.pos1);
-camera.lookAt(STAGE2_PREVIEW_LOOK);
+camera.position.copy(APPROACH);
+camera.lookAt(STOPS.look1);
 // ---------- Lighting ----------
 scene.add(new THREE.AmbientLight(0x22163a, 0.55));
 
@@ -343,17 +348,82 @@ interior.add(pillarR);
 camera.add(interior);
 scene.add(camera);
 
-// ---------- Idle camera sway (skipped under prefers-reduced-motion) ----------
-const basePos = camera.position.clone();
+// ---------- Camera drive ----------
+// A small tween queue rather than a full timeline library — this scene only
+// ever needs "ease from A to B over N seconds," twice (so far: intro pull-up,
+// pull-forward-to-window; Stage 4+ can push more of the same shape).
+let drive = null; // { fromPos, toPos, fromLook, toLook, duration, startT, onDone }
+const basePos = new THREE.Vector3(); // settled parked position, for idle sway
+let idleSwayEnabled = false;
+
+function easeInOutCubic(x) {
+  return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+}
+
+function driveTo(toPos, toLook, duration, onDone) {
+  idleSwayEnabled = false;
+  drive = {
+    fromPos: camera.position.clone(),
+    toPos: toPos.clone(),
+    fromLook: drive ? drive.toLook.clone() : lastLookTarget.clone(),
+    toLook: toLook.clone(),
+    duration: prefersReducedMotion ? 0.001 : duration,
+    startT: clock.getElapsedTime(),
+    onDone,
+  };
+}
+
+function driveIntoLot() {
+  hudLabel.textContent = 'pulling up…';
+  driveTo(STOPS.pos1, STOPS.look1, 3.2, () => {
+    hudLabel.textContent = 'Stop 1 — menu board';
+    basePos.copy(STOPS.pos1);
+    idleSwayEnabled = true;
+    hudAdvance.hidden = false;
+    hudAdvance.textContent = 'Pull forward →';
+    hudAdvance.disabled = false;
+  });
+}
+
+hudAdvance.addEventListener('click', () => {
+  hudAdvance.disabled = true;
+  hudLabel.textContent = 'pulling forward…';
+  driveTo(STOPS.pos2, STOPS.look2, 2.4, () => {
+    hudLabel.textContent = 'Stop 2 — order window';
+    basePos.copy(STOPS.pos2);
+    idleSwayEnabled = true;
+    hudAdvance.hidden = true; // nothing past here yet — Stage 4 picks up from here
+  });
+});
+
+// Tracks whatever lookAt target is currently "live" (either mid-drive or the
+// parked target), so a drive started while another is still finishing — not
+// possible from the UI today, but cheap to keep correct — blends from where
+// the camera is actually looking rather than snapping.
+const lastLookTarget = STOPS.look1.clone();
+
 const clock = new THREE.Clock();
 
 function animate() {
   requestAnimationFrame(animate);
   const t = clock.getElapsedTime();
 
-  if (!prefersReducedMotion) {
+  if (drive) {
+    const u = Math.min((t - drive.startT) / drive.duration, 1);
+    const eased = easeInOutCubic(u);
+    camera.position.lerpVectors(drive.fromPos, drive.toPos, eased);
+    const look = new THREE.Vector3().lerpVectors(drive.fromLook, drive.toLook, eased);
+    camera.lookAt(look);
+    lastLookTarget.copy(look);
+    if (u >= 1) {
+      const done = drive.onDone;
+      drive = null;
+      done?.();
+    }
+  } else if (idleSwayEnabled && !prefersReducedMotion) {
     camera.position.x = basePos.x + Math.sin(t * 0.4) * 0.025;
     camera.position.y = basePos.y + Math.sin(t * 0.6) * 0.018;
+    camera.lookAt(lastLookTarget);
   }
 
   renderer.render(scene, camera);
