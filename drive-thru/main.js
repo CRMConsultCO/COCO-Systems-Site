@@ -288,7 +288,7 @@ scene.add(windowLedge);
 // shell/roofline tiling and the car model are later passes — this pass
 // targets exactly what the camera is looking at in Stage 2's static shot.
 placeModel('detail-awning-wide.glb', {
-  position: [-1.7, 2.05, -4],
+  position: [-1.7, 1.78, -4],
   rotationY: Math.PI / 2,
   scale: 0.85,
 });
@@ -299,7 +299,7 @@ placeModel('detail-light-single.glb', {
 });
 
 placeModel('detail-awning-wide.glb', {
-  position: [-1.7, 1.95, -10],
+  position: [-1.7, 1.7, -10],
   rotationY: Math.PI / 2,
   scale: 0.85,
 });
