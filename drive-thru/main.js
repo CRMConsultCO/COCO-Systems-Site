@@ -227,29 +227,16 @@ scene.add(camera);
 const basePos = camera.position.clone();
 const clock = new THREE.Clock();
 
-let __frame = 0;
 function animate() {
   requestAnimationFrame(animate);
-  try {
-    const t = clock.getElapsedTime();
+  const t = clock.getElapsedTime();
 
-    if (!prefersReducedMotion) {
-      camera.position.x = basePos.x + Math.sin(t * 0.4) * 0.025;
-      camera.position.y = basePos.y + Math.sin(t * 0.6) * 0.018;
-    }
-
-    renderer.render(scene, camera);
-    __frame++;
-    if (__frame === 1 || __frame === 60) {
-      console.log('[drive-thru debug] frame', __frame, {
-        camPos: camera.position.toArray(),
-        camWorldDir: camera.getWorldDirection(new THREE.Vector3()).toArray(),
-        sceneChildren: scene.children.length,
-      });
-    }
-  } catch (err) {
-    console.error('[drive-thru debug] animate() threw, loop stopping', err);
+  if (!prefersReducedMotion) {
+    camera.position.x = basePos.x + Math.sin(t * 0.4) * 0.025;
+    camera.position.y = basePos.y + Math.sin(t * 0.6) * 0.018;
   }
+
+  renderer.render(scene, camera);
 }
 
 animate();
