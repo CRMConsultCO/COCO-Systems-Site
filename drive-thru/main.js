@@ -322,16 +322,19 @@ placeModel('detail-light-single.glb', {
 // cockpit screenshot — that's a composition/completeness reference only,
 // not a style target: this stays flat-shaded low-poly, matching the
 // Retro Urban Kit dressing outside the windshield, not photoreal.
+// The cockpit sits right against the camera and rides along with it as the
+// car moves between stops — it can't count on a convenient world light
+// being nearby (the board/window point lights only cover their own stop),
+// so it's built flat-shaded/unlit like the rest of this scene's retro
+// look, not lit MeshStandardMaterial. A near-black *lit* material here
+// rendered as literal black against the night sky: correct position,
+// invisible anyway, because the diffuse response to whatever light
+// happened to reach it was close to zero. Unlit colors read at a
+// consistent brightness no matter where in the lot the car is parked.
 const interior = new THREE.Group();
-const interiorMat = new THREE.MeshStandardMaterial({ color: 0x100d1a, roughness: 0.8 });
-const trimMat = new THREE.MeshStandardMaterial({ color: 0x1c1826, roughness: 0.6 });
-const glassMat = new THREE.MeshStandardMaterial({
-  color: 0x9fd8ff,
-  roughness: 0.15,
-  metalness: 0.6,
-  emissive: 0x1a3a4a,
-  emissiveIntensity: 0.15,
-});
+const interiorMat = new THREE.MeshBasicMaterial({ color: 0x322c40 });
+const trimMat = new THREE.MeshBasicMaterial({ color: 0x463d58 });
+const glassMat = new THREE.MeshBasicMaterial({ color: 0x9fd8ff, transparent: true, opacity: 0.88 });
 
 // Dashboard bar along the bottom of the view. Raised from the original
 // -0.75 — at this depth (z=-1.1) that sat below the camera's vertical FOV
@@ -362,7 +365,7 @@ interior.add(wheel);
 
 // Window-frame A-pillars at the left/right edges of the view, angled inward
 // at the top like a real windshield frame rather than straight verticals.
-const pillarMat = new THREE.MeshStandardMaterial({ color: 0x0a0812, roughness: 0.9 });
+const pillarMat = new THREE.MeshBasicMaterial({ color: 0x241f30 });
 const pillarL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.3, 0.14), pillarMat);
 pillarL.position.set(-1.38, 0.25, -1.2);
 pillarL.rotation.z = 0.08;
@@ -410,16 +413,12 @@ radioBody.position.set(0.95, -0.42, -1.08);
 interior.add(radioBody);
 const radioScreen = new THREE.Mesh(
   new THREE.PlaneGeometry(0.22, 0.08),
-  new THREE.MeshStandardMaterial({
-    color: 0x1a1430,
-    emissive: 0xffb62e,
-    emissiveIntensity: 0.5,
-  })
+  new THREE.MeshBasicMaterial({ color: 0xffb62e })
 );
 radioScreen.position.set(0.95, -0.36, -1.029);
 radioScreen.name = 'radioScreen';
 interior.add(radioScreen);
-const knobMat = new THREE.MeshStandardMaterial({ color: 0x2a2838 });
+const knobMat = new THREE.MeshBasicMaterial({ color: 0x55506a });
 for (let k = -1; k <= 1; k += 2) {
   const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.03, 10), knobMat);
   knob.rotation.x = Math.PI / 2;
@@ -556,9 +555,6 @@ function animate() {
 }
 
 animate();
-
-// TEMP debug hook — remove once the cockpit framing is confirmed live.
-window.__debug = { scene, camera, interior, dash, wheel, radioScreen, renderer, THREE };
 
 // ---------- Resize ----------
 window.addEventListener('resize', () => {
