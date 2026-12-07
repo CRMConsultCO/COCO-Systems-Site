@@ -557,6 +557,9 @@ function animate() {
 
 animate();
 
+// TEMP debug hook — remove once the cockpit framing is confirmed live.
+window.__debug = { scene, camera, interior, dash, wheel, radioScreen, renderer, THREE };
+
 // ---------- Resize ----------
 window.addEventListener('resize', () => {
   setFovForAspect();
