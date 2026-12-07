@@ -38,6 +38,8 @@ if (!hasWebGL()) {
 // ---------- Loading screen ----------
 const loadingEl = document.getElementById('loading');
 const barFill = document.getElementById('bar-fill');
+const loadingHint = document.getElementById('loading-hint');
+const startBtn = document.getElementById('start-btn');
 const hud = document.getElementById('hud');
 const hudLabel = document.getElementById('hud-label');
 const hudAdvance = document.getElementById('hud-advance');
@@ -52,12 +54,18 @@ loadManager.onProgress = (_url, loaded, total) => {
   barFill.style.width = `${Math.round((loaded / total) * 100)}%`;
 };
 loadManager.onLoad = () => {
-  setTimeout(() => {
-    loadingEl.classList.add('hidden');
-    hud.hidden = false;
-    driveIntoLot(); // the intro pull-up — see "Camera drive" below
-  }, 250);
+  // Scene is ready and parked on the resting establishing shot (see
+  // APPROACH below) — wait for the visitor to click before the pull-up
+  // swoop plays, instead of auto-driving on load.
+  loadingHint.textContent = 'ready when you are';
+  startBtn.classList.add('ready');
 };
+startBtn.addEventListener('click', () => {
+  startBtn.disabled = true;
+  loadingEl.classList.add('hidden');
+  hud.hidden = false;
+  driveIntoLot(); // the intro pull-up — see "Camera drive" below
+});
 const gltfLoader = new GLTFLoader(loadManager);
 const modelCache = new Map();
 
@@ -175,6 +183,15 @@ scene.add(windowLight);
 const neonStripLight = new THREE.PointLight(0xff2ee6, 1.4, 14);
 neonStripLight.position.set(-3.6, 2.6, -7);
 scene.add(neonStripLight);
+
+// Vaporwave/TRON accent — a green rim light low along the building base,
+// so the palette reads as blue + yellow/orange + purple + green together
+// rather than just the three functional glows above. Placeholder until the
+// real building-front pass (neon sign, double doors, glowing windows) adds
+// actual green-lit geometry for this to key off of.
+const accentLight = new THREE.PointLight(0x2bffb0, 1.1, 12);
+accentLight.position.set(-2.4, 0.4, -7);
+scene.add(accentLight);
 
 // ---------- Ground + lane ----------
 const ground = new THREE.Mesh(
