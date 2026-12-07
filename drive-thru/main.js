@@ -314,36 +314,112 @@ placeModel('detail-light-single.glb', {
   scale: 0.3,
 });
 
-// ---------- Driver's-seat interior frame ----------
+// ---------- Driver's-seat interior frame (Stage: full cockpit) ----------
 // Parented to the camera (camera-local space) so it stays put on screen
 // however the camera moves or turns in later stages — no need to
-// re-position it per stop.
+// re-position it per stop. Reference for *what must be in frame* (wheel,
+// A-pillar, rearview mirror, driver's-side mirror, radio) was a GTA V
+// cockpit screenshot — that's a composition/completeness reference only,
+// not a style target: this stays flat-shaded low-poly, matching the
+// Retro Urban Kit dressing outside the windshield, not photoreal.
 const interior = new THREE.Group();
 const interiorMat = new THREE.MeshStandardMaterial({ color: 0x100d1a, roughness: 0.8 });
+const trimMat = new THREE.MeshStandardMaterial({ color: 0x1c1826, roughness: 0.6 });
+const glassMat = new THREE.MeshStandardMaterial({
+  color: 0x9fd8ff,
+  roughness: 0.15,
+  metalness: 0.6,
+  emissive: 0x1a3a4a,
+  emissiveIntensity: 0.15,
+});
 
 // Dashboard bar along the bottom of the view.
 const dash = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.5, 0.5), interiorMat);
 dash.position.set(0, -0.75, -1.1);
 interior.add(dash);
 
-// Steering wheel, lower-right, as if the driver is looking left out the window.
-const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.04, 10, 20), interiorMat);
+// Steering wheel, lower-right, as if the driver is looking left out the
+// window. Rim + hub + three spokes, so it actually reads as a wheel instead
+// of a bare ring.
+const wheel = new THREE.Group();
 wheel.position.set(0.55, -0.55, -0.95);
 wheel.rotation.x = Math.PI / 2.3;
-interior.add(wheel);
-const wheelHub = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.08, 10), interiorMat);
-wheelHub.position.copy(wheel.position);
+const wheelRim = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.04, 10, 20), interiorMat);
+wheel.add(wheelRim);
+const wheelHub = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.07, 12), trimMat);
 wheelHub.rotation.x = Math.PI / 2;
-interior.add(wheelHub);
+wheel.add(wheelHub);
+for (let i = 0; i < 3; i++) {
+  const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.05, 0.03), interiorMat);
+  spoke.rotation.z = (i / 3) * Math.PI * 2;
+  spoke.position.set(Math.cos((i / 3) * Math.PI * 2) * 0.13, Math.sin((i / 3) * Math.PI * 2) * 0.13, 0);
+  wheel.add(spoke);
+}
+interior.add(wheel);
 
-// Window-frame pillars at the left/right edges of the view.
+// Window-frame A-pillars at the left/right edges of the view, angled inward
+// at the top like a real windshield frame rather than straight verticals.
 const pillarMat = new THREE.MeshStandardMaterial({ color: 0x0a0812, roughness: 0.9 });
-const pillarL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.6, 0.14), pillarMat);
-pillarL.position.set(-1.35, 0.1, -1.2);
+const pillarL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.7, 0.14), pillarMat);
+pillarL.position.set(-1.38, 0.1, -1.2);
+pillarL.rotation.z = 0.08;
 interior.add(pillarL);
-const pillarR = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.6, 0.14), pillarMat);
-pillarR.position.set(1.35, 0.1, -1.2);
+const pillarR = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.7, 0.14), pillarMat);
+pillarR.position.set(1.38, 0.1, -1.2);
+pillarR.rotation.z = -0.08;
 interior.add(pillarR);
+
+// Rearview mirror, mounted on a stalk from the windshield header, centered
+// at the top of the view.
+const mirrorStalk = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.18, 6), trimMat);
+mirrorStalk.position.set(0, 0.68, -1.15);
+interior.add(mirrorStalk);
+const mirrorHead = new THREE.Group();
+mirrorHead.position.set(0, 0.58, -1.17);
+const mirrorHousing = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.08, 0.04), trimMat);
+mirrorHead.add(mirrorHousing);
+const mirrorGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.06), glassMat);
+mirrorGlass.position.z = 0.021;
+mirrorHead.add(mirrorGlass);
+interior.add(mirrorHead);
+
+// Driver's-side mirror, mounted low on the left A-pillar/window edge.
+const sideMirror = new THREE.Group();
+sideMirror.position.set(-1.3, -0.15, -1.05);
+sideMirror.rotation.y = 0.5;
+const sideMirrorArm = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.16), trimMat);
+sideMirrorArm.position.z = -0.08;
+sideMirror.add(sideMirrorArm);
+const sideMirrorHousing = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.12, 0.05), trimMat);
+sideMirror.add(sideMirrorHousing);
+const sideMirrorGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.09), glassMat);
+sideMirrorGlass.position.z = 0.026;
+sideMirror.add(sideMirrorGlass);
+interior.add(sideMirror);
+
+// Radio, set into the dash right of the wheel — a small unlit-emissive
+// "display" plus a row of button/knob dots, in the amber tone that already
+// reads as "active system" elsewhere in this scene.
+const radioBody = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.22, 0.1), trimMat);
+radioBody.position.set(0.95, -0.62, -1.08);
+interior.add(radioBody);
+const radioScreen = new THREE.Mesh(
+  new THREE.PlaneGeometry(0.22, 0.08),
+  new THREE.MeshStandardMaterial({
+    color: 0x1a1430,
+    emissive: 0xffb62e,
+    emissiveIntensity: 0.5,
+  })
+);
+radioScreen.position.set(0.95, -0.56, -1.029);
+interior.add(radioScreen);
+const knobMat = new THREE.MeshStandardMaterial({ color: 0x2a2838 });
+for (let k = -1; k <= 1; k += 2) {
+  const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.03, 10), knobMat);
+  knob.rotation.x = Math.PI / 2;
+  knob.position.set(0.95 + k * 0.14, -0.68, -1.03);
+  interior.add(knob);
+}
 
 camera.add(interior);
 scene.add(camera);
