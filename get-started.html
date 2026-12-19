@@ -48,6 +48,12 @@
   }
   button:hover{ background:#7fffb0; }
   button:disabled{ opacity:0.4; cursor:not-allowed; }
+  .dm-btn{
+    display:inline-block; margin-top:14px; background:#3dff8a; color:#020805; font-weight:bold;
+    font-family:'Courier New', monospace; padding:12px 22px; font-size:0.85rem; letter-spacing:1px;
+    text-decoration:none;
+  }
+  .dm-btn:hover{ background:#7fffb0; }
   .fallback{ font-size:0.7rem; opacity:0.6; margin-top:18px; line-height:1.6; }
   .fallback a{ color:#3dff8a; }
   .cursor{ display:inline-block; width:8px; height:14px; background:#3dff8a; animation:blink 1s step-start infinite; vertical-align:-2px; }
@@ -126,35 +132,19 @@
       <div class="idisc">*Provisional pricing, subject to change after a free scoping call. Final quote confirmed before any work starts.</div>
     </div>
 
-    <!--FORM_START-->
+    <!--FORM_START: request form is offline while Workspace is suspended (Dec 2026)
+         and we can't read what lands in the old Apps Script inbox. Swap this back in
+         once a backend we can actually read exists — see submitLead/LEAD_ENDPOINT
+         removed from the script below for the shape to restore.-->
     <div class="step-title"><span class="n">04 /</span> YOUR INFO</div>
-    <form id="leadForm" onsubmit="return submitLead(event)">
-      <label for="name">NAME</label>
-      <input id="name" required placeholder="Your name">
-
-      <label for="business">BUSINESS NAME</label>
-      <input id="business" required placeholder="Your shop / business name">
-
-      <label for="type">BUSINESS TYPE</label>
-      <input id="type" required placeholder="e.g. mechanic, salon, tattoo studio, other">
-
-      <label for="contact">BEST WAY TO REACH YOU</label>
-      <input id="contact" required placeholder="Email or phone">
-
-      <label for="need">ANYTHING ELSE WE SHOULD KNOW?</label>
-      <textarea id="need" placeholder="Optional — add detail beyond what you picked above"></textarea>
-
-      <button type="submit">SUBMIT REQUEST</button>
-    </form>
+    <p class="sub" style="margin-bottom:0;">
+      The request form is offline while our inbox is down — DM us and we'll pick up where this estimate leaves off.
+    </p>
+    <a class="dm-btn" href="https://ig.me/m/coco.systems" target="_blank" rel="noopener">DM @coco.systems</a>
     <!--FORM_END-->
-
-    <div class="fallback">
-      Trouble submitting? Email
-      <a href="mailto:info@crmconsultco.com">info@crmconsultco.com</a> directly and it'll reach the same place.
-    </div>
   </div>
 
-  <footer>COCO SYSTEMS — OPERATIONAL INFRASTRUCTURE &amp; CRM<br>&copy; 2026 COCO Systems LLC &middot; <a href="/privacy" target="_blank" rel="noopener">Privacy</a> &middot; <a href="/terms" target="_blank" rel="noopener">Terms</a> &middot; <a href="mailto:info@crmconsultco.com">info@crmconsultco.com</a> &middot; Refunds: see <a href="/terms#refunds" target="_blank" rel="noopener">Terms</a>.</footer>
+  <footer>COCO SYSTEMS — OPERATIONAL INFRASTRUCTURE &amp; CRM<br>&copy; 2026 COCO Systems LLC &middot; <a href="/privacy" target="_blank" rel="noopener">Privacy</a> &middot; <a href="/terms" target="_blank" rel="noopener">Terms</a> &middot; <a href="https://ig.me/m/coco.systems" target="_blank" rel="noopener">DM</a> &middot; Refunds: see <a href="/terms#refunds" target="_blank" rel="noopener">Terms</a>.</footer>
 </div>
 
 <script>
@@ -309,38 +299,12 @@ renderAddons();
 renderCare();
 renderInvoice();
 
-// Replace with the /exec URL from your Apps Script Web App deployment (see setup instructions).
-var LEAD_ENDPOINT = 'https://script.google.com/macros/s/AKfycbyJwMxQSnazbNl9IZGmf0hM4U_J4sJWoDqRvGyIa0oNNFZvCEs_ICBqshi8FksWOiZ8/exec';
-
-function submitLead(e){
-  e.preventDefault();
-
-  if(LEAD_ENDPOINT === 'YOUR_APPS_SCRIPT_WEB_APP_URL'){
-    alert('Backend not connected yet — email info@crmconsultco.com directly for now.');
-    return false;
-  }
-
-  var data = new URLSearchParams();
-  data.append('name', document.getElementById('name').value);
-  data.append('business', document.getElementById('business').value);
-  data.append('type', document.getElementById('type').value);
-  data.append('contact', document.getElementById('contact').value);
-  data.append('need', document.getElementById('need').value + buildEstimateSummary());
-  data.append('serviceInterest', buildServiceInterest());
-
-  fetch(LEAD_ENDPOINT, {
-    method: 'POST',
-    mode: 'no-cors',
-    body: data
-  }).then(function(){
-    document.getElementById('leadForm').outerHTML =
-      '<p class="sub glow">REQUEST RECEIVED — Coco Systems will be in touch shortly.<span class="cursor"></span></p>';
-  }).catch(function(){
-    alert('Something went wrong sending your request — please email info@crmconsultco.com directly.');
-  });
-
-  return false;
-}
+// Lead-capture form removed 2026-12-18: it posted to an Apps Script endpoint on the
+// now-suspended Workspace account with mode:'no-cors', so it always reported success
+// even though nothing landed anywhere we could read. buildServiceInterest() and
+// buildEstimateSummary() above are unused for now but kept as-is — they're the shape
+// a future readable backend can reuse; LEAD_ENDPOINT and submitLead() were deleted
+// rather than left pointing at a dead endpoint.
 </script>
 
 </body>

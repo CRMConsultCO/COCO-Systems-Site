@@ -11,7 +11,7 @@
       only applies under html.easy, so the normal look is untouched.
     - State is remembered in localStorage ("coco_easy"), wrapped in try/catch.
       If storage is blocked it still works for the current page view.
-    - Start a link in the '98 look:  https://crmconsultco.com/follow?easy=1
+    - Start a link in the '98 look:  https://crmcoco.com/follow?easy=1
       (?easy=0 forces the normal look and remembers it).
     - Pages inside the home-page windows stay in sync through the "storage" event.
     - No pop-ups, no messages, nothing on the first (boot) screen.
